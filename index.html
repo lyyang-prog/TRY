@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>中華基督聲音基智中學 - 氣球終結者 AI 核心</title>
+    <!-- 引入 p5.js 與 ml5.js (Teachable Machine 官方推薦的前端 AI 套件) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ml5@0.6.0/dist/ml5.min.js"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #05070c;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        /* 高質感大廳導航列：製造出從 Figma 完美切換過來的系統感 */
+        #game-header {
+            width: 100%;
+            height: 60px;
+            background: rgba(20, 26, 44, 0.9);
+            border-bottom: 2px solid #00f0ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 999;
+            box-shadow: 0 4px 20px rgba(0, 240, 255, 0.2);
+            box-sizing: border-box;
+            padding: 0 20px;
+        }
+
+        .school-info {
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+        }
+
+        /* 核心科技按鈕：一鍵無縫返回 Figma 簡報原本的頁面 */
+        .return-figma-btn {
+            background: linear-gradient(135deg, #ff007f 0%, #7928ca 100%);
+            color: #ffffff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .return-figma-btn:active {
+            transform: scale(0.95);
+        }
+
+        #p5-container {
+            width: 100vw;
+            height: calc(100vh - 60px);
+            margin-top: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 頂部控制列 -->
+    <div id="game-header">
+        <div class="school-info">🏫 CCC KEI CHI SECONDARY SCHOOL | 課間 AI 舒壓專案</div>
+        <!-- 💡 請在這裡替換成你們 Figma 簡報 Prototype 的分享網址 -->
+        <button class="return-figma-btn" onclick="returnToFigma()">⬅ 返回 Figma 簡報</button>
+    </div>
+
+    <!-- p5.js 遊戲畫布容器 -->
+    <div id="p5-container"></div>
+
+<script>
+// 💡 請在此處替換成你們在 Teachable Machine 訓練好的模型網址（結尾記得要有斜線）
+const modelURL = 'https://teachablemachine.withgoogle.com/models/Bcp6i6fs_/';
+
+let classifier;
+let video;
+let currentLabel = "AI 載入中...";
+let confPercent = 0;
+
+// 將你們的 Figma 原型網址貼在這裡，這樣玩完就能直接滑回去！
+const figmaPrototypeURL = "https://www.figma.com/proto/你的Figma原型網址"; 
+
+function preload() {
+    // 使用 ml5.js 安全下載影像/姿態分類模型
+    classifier = ml5.imageClassifier(modelURL + 'model.json');
+}
+
+function setup() {
+    // 建立適配 iPad 螢幕的畫布
+    let canvas = createCanvas(windowWidth, windowHeight - 60);
+    canvas.parent('p5-container');
+
+    // 針對 iPad iOS Safari 的鏡頭安全權限與硬體最佳化設定
+    let constraints = {
+        video: {
+            facingMode: "user", // 強制調用前置鏡頭
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+        },
+        audio: false // 關閉麥克風，提升效能並免去多餘隱私提示
+    };
+
+    // 啟動鏡頭捕捉
+    video = createCapture(constraints, function(stream) {
+        console.log("iPad 相機權限獲取成功，邊緣運算啟動！");
+    });
+    video.size(640, 480);
+    video.hide(); // 隱藏原生 HTML 影片元素，由 p5.js 接管繪製
+
+    // 開始進行連續 AI 動作辨識
+    classifyVideo();
+}
+
+function classifyVideo() {
+    // 透過 ml5 將鏡頭畫面送入模型，並指定回傳函數 gotResult
+    classifier.classify(video, gotResult);
+}
+
+function draw() {
+    background(5, 7, 12);
+
+    // 1. 繪製鏡頭畫面（進行水平翻轉，讓學生揮拳時像照鏡子一樣直覺）
+    push();
+    translate(width, 0);
+    scale(-1, 1);
+    // 將鏡頭畫面依比例縮放到畫布中央
+    let videoRatio = video.width / video.height;
+    let canvasRatio = width / height;
+    let renderW, renderH;
+    if (canvasRatio > videoRatio) {
+        renderH = height;
+        renderW = height * videoRatio;
+    } else {
+        renderW = width;
+        renderH = width / videoRatio;
+    }
+    image(video, (width - renderW) / 2, (height - renderH) / 2, renderW, renderH);
+    pop();
+
+    // 2. 疊加賽博朋克風格的科幻濾鏡（遮罩效果，讓畫面看起來更酷炫）
+    fill(26, 16, 47, 120);
+    rect(0, 0, width, height);
+
+    // 3. 繪製課間舒壓 UI 資訊面板
+    drawUI();
+}
+
+function drawUI() {
+    // 動作偵測發光面板
+    push();
+    fill(20, 26, 44, 200);
+    stroke(0, 240, 255);
+    strokeWeight(2);
+    rect(30, 30, 350, 100, 15);
+    
+    // 霓虹發光裝飾線
+    strokeWeight(4);
+    stroke(0, 240, 255, 100 + sin(frameCount * 0.1) * 50);
+    line(30, 30, 380, 30);
+    pop();
+
+    // 顯示辨識標籤文字
+    noStroke();
+    fill(147, 197, 253);
+    textSize(16);
+    text("AI 課間動作偵測狀態：", 55, 65);
+
+    // 依據出拳狀態變更文字顏色，營造格鬥街機感
+    textSize(26);
+    if (currentLabel === "左揮拳") {
+        fill(34, 211, 238); // 靛藍色
+        text("🥊 左揮拳！ (" + confPercent + "%)", 55, 105);
+    } else if (currentLabel === "右揮拳") {
+        fill(244, 63, 94);  // 桃紅色
+        text("🥊 右揮拳！ (" + confPercent + "%)", 55, 105);
+    } else {
+        fill(250, 204, 21);  // 閃耀黃
+        text("🧘 準備中... (" + confPercent + "%)", 55, 105);
+    }
+}
+
+// 處理模型辨識結果
+function gotResult(error, results) {
+    if (error) {
+        console.error(error);
+        return;
+    }
+    // 更新當前辨識到的動作標籤與信心度
+    currentLabel = results[0].label;
+    confPercent = (results[0].probability * 100).toFixed(0);
+    
+    // 遞迴呼叫，保持零延遲的即時偵測
+    classifyVideo();
+}
+
+// 當 iPad 旋轉螢幕時，自動重新調整遊戲畫面大小
+function windowResized() {
+    resizeCanvas(windowWidth, windowHeight - 60);
+}
+
+// 安全返回 Figma 的邏輯
+function returnToFigma() {
+    // 在 12 分鐘匯報時，點擊直接跳回當初簡報的那一頁
+    window.location.href = figmaPrototypeURL;
+}
+</script>
+</body>
+</html>
